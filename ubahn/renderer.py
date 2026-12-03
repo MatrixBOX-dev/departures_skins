@@ -203,6 +203,24 @@ def _draw_row(row, y):
     _draw(tail, tail_x, text_y)
 
 
+def _draw_message(text):
+    # plain text in the skin's own font, wrapped by words over as many lines
+    # as fit the panel; a word wider than the panel is cut
+    max_w = max(0, varinit.if_long - 2)
+    lines, current = [], ""
+    for word in str(text).split():
+        trial = (current + " " + word).strip()
+        if current and _width(trial) > max_w:
+            lines.append(current)
+            current = word
+        else:
+            current = trial
+    if current: lines.append(current)
+    pitch = _fontheight() + _ROW_GAP
+    for i, line in enumerate(lines[:max(1, (varinit.if_tall + _ROW_GAP) // pitch)]):
+        _draw(_truncate(line, max_w), 1, i * pitch)
+
+
 # --- contract ---------------------------------------------------------------
 def render():
     _ensure_station()
@@ -214,6 +232,11 @@ def render():
         pitch = _row_pitch()
         for i, row in enumerate(rows[:_max_rows()]):
             _draw_row(row, i * pitch)
+    elif rows:
+        # a message instead of departures ("Loading...", "Select station", or a
+        # text from the data server such as "Use VBB/BVG") - used to leave the
+        # panel blank
+        _draw_message(rows[0][1])
     refresh()
     return time.monotonic()
 
