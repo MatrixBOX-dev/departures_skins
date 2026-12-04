@@ -57,7 +57,7 @@ except Exception as e:
 _LINE_X = 1              # line-ID column start
 _LINE_SCALE_TARGET = 1.3 # desired line-ID enlargement ratio (see module docstring)
 _LINE_MIN_ROWS = 2       # always keep at least this many departure rows visible
-_DEST_GAP = 5            # px between the line-ID column and the destination text
+_DEST_GAP = 4            # px between the line-ID column and the destination text
 _TAIL_GAP = 2            # px kept clear between destination text and the countdown
 _ROW_GAP = 2             # px between one row's text and the next row's
 _CENTER_NUDGE = 1        # extra px to shift destination/countdown text down,
@@ -94,12 +94,18 @@ def _row_pitch():
     return _badge_height() + _ROW_GAP
 
 
+_shown = {"line_w": 0}   # widest line ID among the rows on screen (set by render())
+
+
 def _line_col_w():
-    # worst-case line ID width: Berlin U-Bahn is "U1".."U9" (2 chars), S-Bahn
-    # runs up to "S41"/"S85" (3 chars) - size the column for the latter.
+    # As wide as the widest line ID that is on screen right now, but never
+    # wider than "S41" (longer IDs are cut), so the destinations start close
+    # to the line IDs and still line up with each other.
     # Width is always drawn at the font's native pixel widths (only height
     # is stretched - see _draw()), so this doesn't depend on badge height.
-    return _width("S41") + _DEST_GAP
+    cap = _width("S41")
+    w = _shown["line_w"] or cap
+    return _LINE_X + min(w, cap) + _DEST_GAP
 
 
 def _max_rows():
@@ -176,7 +182,7 @@ def _draw_row(row, y):
     line_col_w = _line_col_w()
     dest_x = line_col_w
     badge_h = _badge_height()
-    line = _truncate(line, line_col_w - _DEST_GAP)
+    line = _truncate(line, line_col_w - _DEST_GAP - _LINE_X)
 
     verbose = int(varinit.settings.get("ubahn_countdown_style", 0))
     is_now = mins.isdigit() and int(mins) <= 0
@@ -230,6 +236,7 @@ def render():
     rows = get_departure(num="1")
     if rows and rows[0][0] != "1":
         pitch = _row_pitch()
+        _shown["line_w"] = max([_width(str(r[1]).strip().upper()) for r in rows[:_max_rows()]] or [0])
         for i, row in enumerate(rows[:_max_rows()]):
             _draw_row(row, i * pitch)
     elif rows:
