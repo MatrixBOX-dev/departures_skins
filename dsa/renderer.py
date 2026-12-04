@@ -415,6 +415,16 @@ def _fetch_departures(num="1"):
     return rows
 
 
+_cols = {"time_w": 30, "delay_w": 0, "line_w": 0}
+
+
+def _measure_cols(rows):
+    _n = varinit.settings["line_length"] or 8
+    _cols["time_w"] = max([_width(r[3], _DSA_LARGE_INDEX) for r in rows] or [30]) - 1
+    _cols["delay_w"] = max([_width(r[4], _DSA_SMALL_INDEX) for r in rows] or [0])
+    _cols["line_w"] = max([_width(str(r[1]).upper()[:_n], _DSA_FONT_INDEX) for r in rows] or [0])
+
+
 def _draw_row(row, row_index):
     layout = int(varinit.settings.get("dsa_layout", 1))
     line_text = str(row[1]).upper()[:varinit.settings["line_length"] or 8]
@@ -422,20 +432,22 @@ def _draw_row(row, row_index):
     platform_text = row[5] if len(row) > 5 else ""
     y = row_index * 12
 
-    line_width = _width(line_text, _DSA_FONT_INDEX)
-    x_dest = 48 + line_width + (2 if line_width else 0)
+    # Columns: time | delay (only as wide as the widest delay on screen) | line | destination.
+    x_delay = _cols["time_w"] + 1
+    x_line = x_delay + _cols["delay_w"] + (3 if _cols["delay_w"] else 2)
+    x_dest = x_line + _cols["line_w"] + (2 if _cols["line_w"] else 0)
     platform_width = _width(platform_text, _DSA_LARGE_INDEX)
     x_platform = max(0, varinit.if_long - platform_width)
 
     if layout == 1:
-        _draw(line_text, 50, y + 3, _DSA_FONT_INDEX)
+        _draw(line_text, x_line, y + 3, _DSA_FONT_INDEX)
     _draw(time_text, -1, y, _DSA_LARGE_INDEX)
     if layout == 1:
         # Drawn after time_text (not before) so a wide time string (e.g. a
         # two-digit hour like "16:21") can't paint over the "+" - renderstring
         # writes opaque glyph cells, so whatever is drawn last wins.
-        _draw(delay_text, 30, y + 2, _DSA_SMALL_INDEX)
-        _draw(dest_text, x_dest + 1, y, _DSA_LARGE_INDEX)
+        _draw(delay_text, x_delay, y + 2, _DSA_SMALL_INDEX)
+        _draw(dest_text, x_dest, y, _DSA_LARGE_INDEX)
     else:
         _draw(dest_text, _width(time_text, _DSA_LARGE_INDEX) + 2, y + 2, _DSA_SMALL_INDEX)
     _draw(platform_text, x_platform, y, _DSA_LARGE_INDEX)
@@ -455,6 +467,7 @@ def render():
         refresh()
         return time.monotonic()
     _max_rows = 2 if varinit.if_tall <= 32 else varinit.if_tall // 16
+    _measure_cols(rows[:_max_rows])
     for _i, _row in enumerate(rows[:_max_rows]):
         _draw_row(_row, _i)
     _draw_clock(_clock_y())

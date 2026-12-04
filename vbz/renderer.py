@@ -212,10 +212,8 @@ def _draw_row(i, row, y):
         bg, fg = _parse_color(raw_color)
         text_color_index = 2  # host dimmed white - matches the per-line badge colors
     else:
-        # regular mode: no color badges - a black badge background blends into
-        # the shared black canvas, and the line number (like dest/time below)
-        # uses the host's own accent LED tone instead of a per-line color.
-        bg, fg = (0, 0, 0), _accent_rgb()
+        # Classic: the line number in black on a box in the accent colour (inverted).
+        bg, fg = _accent_rgb(), (0, 0, 0)
         text_color_index = 1  # host accent LED tone, matching list/scroll/DSA/TfL DLR's default
 
     tg = _badges[i]
@@ -225,7 +223,8 @@ def _draw_row(i, row, y):
     before = varinit.currentfont
     varinit.currentfont = _VBZ_FONT_INDEX
     line_w = _width(line, _VBZ_FONT_INDEX)
-    renderstring(line, target_bmp=tg.bitmap, target_offs=0, start_x=max(1, _BADGE_W - line_w - 1))
+    # centred in the box (was pushed against its right edge)
+    renderstring(line, target_bmp=tg.bitmap, target_offs=0, start_x=max(0, (_BADGE_W - line_w + 1) // 2))
     varinit.currentfont = before
     tg.hidden = False
     # the badge bitmap is filled edge-to-edge with the background color
