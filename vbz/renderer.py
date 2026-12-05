@@ -191,14 +191,8 @@ def _draw(text, x, y, color_index=2):
     return pixwidth
 
 
-def _ensure_station():
-    stn = varinit.settings["stations"]["1"]
-    if stn.get("country") != "ch" or stn.get("operator") != "ch":
-        stn["country"] = "ch"
-        stn["operator"] = "ch"
-        stn["siteid"] = "8503000"  # Zuerich HB - sensible default until the user searches their own stop
-        stn["mystation"] = "Zuerich HB"
-
+# (The station is the app's business: this skin draws whatever country, operator and stop are
+# chosen on the settings page. It used to switch station 1 to Zuerich HB on every redraw.)
 
 def _draw_row(i, row, y):
     line = str(row[1])[:3]
@@ -208,6 +202,11 @@ def _draw_row(i, row, y):
     raw_delay = row[6] if len(row) > 6 else ""
 
     color_mode = int(varinit.settings.get("vbz_color", 1))
+    # Only the Swiss data carries a colour per line. Without one the line gets the classic box.
+    if color_mode and _hex_to_rgb(str(raw_color).split("~")[0]) is None: color_mode = 0
+    # A delay arrives as "+2" or, from some operators, as a number of minutes.
+    if isinstance(raw_delay, int): raw_delay = ("+" if raw_delay >= 0 else "") + str(raw_delay)
+    raw_delay = str(raw_delay or "")
     if color_mode:
         bg, fg = _parse_color(raw_color)
         text_color_index = 2  # host dimmed white - matches the per-line badge colors
@@ -249,7 +248,6 @@ def _draw_row(i, row, y):
 
 
 def render():
-    _ensure_station()
     _ensure_badges()
     varinit.tg1.y, varinit.tg2.y = varinit.if_tall, varinit.if_tall
     varinit.tg3.x, varinit.tg3.y = 0, 0
@@ -281,7 +279,6 @@ def refresh_settings():
 
 
 def on_enter():
-    _ensure_station()
     return render()
 
 

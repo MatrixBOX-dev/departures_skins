@@ -42,7 +42,7 @@ Contract: on_enter(), render(), animate_tick(), message_active(), refresh_settin
 """
 import time, json
 import varinit
-from functions import cls, refresh, get_departure
+from functions import cls, refresh, get_departure, clock_parts
 
 _FONT_PATH = "skins/ubahn/ubahn_font.json"
 try:
@@ -112,6 +112,41 @@ def _max_rows():
     return max(1, (varinit.if_tall + _ROW_GAP) // _row_pitch())
 
 
+# --- clock --------------------------------------------------------------------
+# Shown bottom right where the rows leave a strip of at least _CLOCK_H pixels free under them
+# (64 px high boards), whatever the "Show clock" switch says. Boards without that strip (X, XL)
+# have no clock: it would cost a departure row.
+_CLOCK_H = 10            # the digits use glyph rows 1-9
+_clock = {"text": None}
+
+
+def _clock_in_strip():
+    rows = _max_rows()
+    return varinit.if_tall - (rows * _row_pitch() - _ROW_GAP) >= _CLOCK_H
+
+
+def _departure_rows():
+    return _max_rows()
+
+
+def _clock_text():
+    try: return clock_parts()[0]
+    except Exception: return ""
+
+
+def _draw_clock():
+    text = _clock_text()
+    _clock["text"] = text
+    if not text or not _clock_in_strip(): return
+    w = _width(text)
+    x = max(0, varinit.if_long - w - 1)
+    y = varinit.if_tall - _CLOCK_H
+    for cx in range(x, min(varinit.if_long, x + w)):
+        for cy in range(max(0, y), min(varinit.if_tall, y + _fontheight())):
+            varinit.topbottom[cx, cy] = 0
+    _draw(text, x, y)
+
+
 def _width(text):
     # always the font's native (unscaled) glyph widths - only height is
     # ever stretched (see _draw()), so column count/stroke width never
@@ -161,15 +196,8 @@ def _truncate(text, max_w):
 
 
 # --- station defaulting -----------------------------------------------------
-def _ensure_station():
-    stn = varinit.settings["stations"]["1"]
-    # Berlin: country="de", operator="vbb" (VBB = Berlin-Brandenburg transport
-    # association), same pipeline DSA uses for other German operators.
-    if stn.get("country") != "de":
-        stn["country"] = "de"
-        stn["operator"] = "vbb"
-        stn["siteid"] = "900000100001"   # Berlin Hbf - sensible default until the user searches their own stop
-        stn["mystation"] = "Berlin Hbf"
+# (The station is the app's business: this skin draws whatever country, operator and stop are
+# chosen on the settings page. It used to switch station 1 to Berlin Hbf outside Germany.)
 
 
 # --- row drawing ------------------------------------------------------------
@@ -178,6 +206,9 @@ def _draw_row(row, y):
     dest = str(row[2])
     mins = str(row[3]).strip()
     raw_delay = row[6] if len(row) > 6 else ""
+    # A delay arrives as "+2" or, from some operators, as a number of minutes.
+    if isinstance(raw_delay, int): raw_delay = ("+" if raw_delay >= 0 else "") + str(raw_delay)
+    raw_delay = str(raw_delay or "")
 
     line_col_w = _line_col_w()
     dest_x = line_col_w
@@ -229,26 +260,31 @@ def _draw_message(text):
 
 # --- contract ---------------------------------------------------------------
 def render():
-    _ensure_station()
     varinit.tg1.y, varinit.tg2.y = varinit.if_tall, varinit.if_tall
     varinit.tg3.x, varinit.tg3.y = 0, 0
     cls(varinit.topbottom)
     rows = get_departure(num="1")
     if rows and rows[0][0] != "1":
         pitch = _row_pitch()
-        _shown["line_w"] = max([_width(str(r[1]).strip().upper()) for r in rows[:_max_rows()]] or [0])
-        for i, row in enumerate(rows[:_max_rows()]):
+        _n = _departure_rows()
+        _shown["line_w"] = max([_width(str(r[1]).strip().upper()) for r in rows[:_n]] or [0])
+        for i, row in enumerate(rows[:_n]):
             _draw_row(row, i * pitch)
     elif rows:
         # a message instead of departures ("Loading...", "Select station", or a
         # text from the data server such as "Use VBB/BVG") - used to leave the
         # panel blank
         _draw_message(rows[0][1])
+    _draw_clock()
     refresh()
     return time.monotonic()
 
 
 def animate_tick():
+    # the clock follows the minute between two renders
+    if _clock_text() != _clock["text"]:
+        _draw_clock()
+        refresh()
     return False
 
 
@@ -261,5 +297,4 @@ def refresh_settings():
 
 
 def on_enter():
-    _ensure_station()
     return render()
