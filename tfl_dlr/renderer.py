@@ -205,7 +205,9 @@ def animate_tick():
         return True
 
     if now < float(state.get("last_step", 0)) + 0.03:
-        return False
+        # Still in the middle of a message: say so. Answering False here let the app's regular
+        # redraw run between two steps, which drew rows 2 and 3 again and then scrolled them away.
+        return True
     state["last_step"] = now
 
     if phase == "slide_down":
@@ -275,7 +277,9 @@ def render():
     cls(top)
     cls(bottom)
 
-    _show_dlr_clock = int(varinit.settings.get("show_clock_row", 0))
+    # The clock is not drawn in this skin: it did not fit the lower row properly, and the
+    # "Show clock" switch is hidden on the settings page while this skin is chosen.
+    _show_dlr_clock = 0
     _dlr_clock = _dlr_clock_string() if _show_dlr_clock else ""
     _dlr_clock_x = max(0, varinit.if_long - _font_width(_dlr_clock, 0)) if _show_dlr_clock else varinit.if_long
     _lower_value_right = max(0, _dlr_clock_x - 2) if _show_dlr_clock else varinit.if_long
